@@ -1,10 +1,8 @@
 package ru.vsu.fitness.analysis.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import lombok.*;
 import ru.vsu.fitness.analysis.entity.enums.DeviationType;
-import ru.vsu.fitness.analysis.entity.enums.SeverityLevel;
 
 import java.util.UUID;
 
@@ -17,9 +15,13 @@ import java.util.UUID;
 public class Deviation {
     @Id
     private UUID deviationId;
+    @Enumerated(EnumType.STRING)
     private DeviationType type;
+    @OneToOne
     private KeyPointPosition affectedPoint1;
+    @OneToOne
     private KeyPointPosition affectedPoint2;
     private Float deviationValue;
+    @OneToOne
     private ErrorRule errorRule;
 }

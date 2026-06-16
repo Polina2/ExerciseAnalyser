@@ -1,8 +1,10 @@
 package ru.vsu.fitness.analysis.entity;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToOne;
 import lombok.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -10,9 +12,12 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Entity
 public class AngleMeasurement {
+    @Id
     private UUID angleId;
     private String angleName;
     private Float value;
+    @OneToOne
     private KeyPointPosition position;
 }

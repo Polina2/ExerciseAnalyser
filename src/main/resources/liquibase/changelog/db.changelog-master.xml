@@ -15,5 +15,6 @@
     <include file="changelog/changes/008-create-compensation-pattern-tables.xml"/>
     <include file="changelog/changes/009-insert-lookup-data.xml"/>
     <include file="changelog/changes/010-create-column-to-angle-measurement.xml"/>
+    <include file="changelog/changes/011-drop-lookup-tables.xml"/>
 
 </databaseChangeLog>

@@ -1,7 +1,6 @@
 package ru.vsu.fitness.analysis.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import lombok.*;
 import ru.vsu.fitness.analysis.entity.enums.AnalysisStatus;
 
@@ -22,9 +21,11 @@ public class AnalysisSession {
     private String userId;
     private UUID exerciseId;
     private String videoStreamId;
+    @Enumerated(EnumType.STRING)
     private AnalysisStatus status;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
+    @OneToMany
     private List<AnalysisFrame> frames;
 
     public void startAnalysis() {

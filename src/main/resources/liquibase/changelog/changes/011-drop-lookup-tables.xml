@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="011-01" author="system">
+        <comment>Drop lookup tables that are no longer needed</comment>
+
+        <!-- Удаляем таблицы-справочники -->
+        <dropTable tableName="analysis_status" cascadeConstraints="true"/>
+        <dropTable tableName="deviation_type" cascadeConstraints="true"/>
+        <dropTable tableName="pose_type" cascadeConstraints="true"/>
+        <dropTable tableName="severity_level" cascadeConstraints="true"/>
+    </changeSet>
+
+    <changeSet id="011-02" author="system">
+        <comment>Convert UUID foreign key columns to VARCHAR in referencing tables</comment>
+        <dropColumn tableName="pose_data" columnName="type"/>
+        <addColumn tableName="pose_data">
+            <column name="type" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropColumn tableName="error_rule" columnName="deviation_type"/>
+        <addColumn tableName="error_rule">
+            <column name="deviation_type" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropColumn tableName="error_rule" columnName="severity_level"/>
+        <addColumn tableName="error_rule">
+            <column name="severity_level" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropColumn tableName="deviation" columnName="type"/>
+        <addColumn tableName="deviation">
+            <column name="type" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropColumn tableName="analysis_session" columnName="status"/>
+        <addColumn tableName="analysis_session">
+            <column name="status" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+
+</databaseChangeLog>

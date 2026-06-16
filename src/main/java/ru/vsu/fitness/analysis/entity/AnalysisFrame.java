@@ -3,6 +3,7 @@ package ru.vsu.fitness.analysis.entity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import lombok.*;
 
 import java.time.Instant;
@@ -21,7 +22,9 @@ public class AnalysisFrame {
     private UUID frameId;
     private Integer frameNumber;
     private Instant timestamp;
+    @OneToOne
     private PoseData detectedPose;
+    @OneToOne
     private PoseData referencePose;
     @OneToMany
     private List<Deviation> deviations;
