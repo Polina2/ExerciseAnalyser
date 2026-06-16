@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="008-01" author="system">
+        <comment>Create compensation_pattern table</comment>
+        <createTable tableName="compensation_pattern">
+            <column name="pattern_id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="result_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_pattern_result"
+                             references="analysis_result(result_id)"/>
+            </column>
+            <column name="primary_deviation_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_pattern_primary_deviation"
+                             references="deviation(deviation_id)"/>
+            </column>
+            <column name="root_cause" type="text"/>
+            <column name="correction_guidance" type="text"/>
+        </createTable>
+
+        <createIndex indexName="idx_pattern_result" tableName="compensation_pattern">
+            <column name="result_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="008-02" author="system">
+        <comment>Create compensation_pattern_deviation junction table for compensatoryDeviations</comment>
+        <createTable tableName="compensation_pattern_deviation">
+            <column name="pattern_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_cpd_pattern"
+                             references="compensation_pattern(pattern_id)"/>
+            </column>
+            <column name="deviation_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_cpd_deviation"
+                             references="deviation(deviation_id)"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="compensation_pattern_deviation"
+                       columnNames="pattern_id, deviation_id"
+                       constraintName="pk_cpd"/>
+    </changeSet>
+
+</databaseChangeLog>

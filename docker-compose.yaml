@@ -1,0 +1,115 @@
+version: '3.8'
+
+services:
+  postgresql:
+    image: postgres:15
+    container_name: analysis-postgres
+    environment:
+      POSTGRES_DB: fitness_analysis
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitness-network
+
+  liquibase:
+    image: liquibase/liquibase:4.33-alpine
+    container_name: analysis-liquibase
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    volumes:
+      - ./src/main/resources/liquibase/changelog:/liquibase/changelog
+    command:
+      - --changelog-file=changelog/db.changelog-master.xml
+      - --driver=org.postgresql.Driver
+      - --url=jdbc:postgresql://postgresql:5432/fitness_analysis
+      - --username=postgres
+      - --password=postgres
+      - update
+    networks:
+      - fitness-network
+
+  # Redis для кэширования (PoseCache, сессии)
+#  redis:
+#    image: redis:7-alpine
+#    container_name: analysis-redis
+#    ports:
+#      - "6379:6379"
+#    healthcheck:
+#      test: ["CMD", "redis-cli", "ping"]
+#      interval: 5s
+#      timeout: 5s
+#      retries: 5
+
+  # RabbitMQ для асинхронных сообщений (опционально, но рекомендуется по архитектуре)
+#  rabbitmq:
+#    image: rabbitmq:3-management-alpine
+#    container_name: analysis-rabbitmq
+#    environment:
+#      RABBITMQ_DEFAULT_USER: guest
+#      RABBITMQ_DEFAULT_PASS: guest
+#    ports:
+#      - "5672:5672"
+#      - "15672:15672" # Web UI
+
+  # Сам микросервис Analysis Service
+#  analysis-service:
+#    build:
+#      context: .
+#      dockerfile: Dockerfile
+#    container_name: analysis-service
+#    ports:
+#      - "8082:8082"
+#    environment:
+#      # PostgreSQL
+#      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fitness_analysis
+#      SPRING_DATASOURCE_USERNAME: postgres
+#      SPRING_DATASOURCE_PASSWORD: postgres
+#
+#      # Redis
+#      SPRING_DATA_REDIS_HOST: redis
+#      SPRING_DATA_REDIS_PORT: 6379
+#
+#      # RabbitMQ
+#      SPRING_RABBITMQ_HOST: rabbitmq
+#      SPRING_RABBITMQ_PORT: 5672
+#      SPRING_RABBITMQ_USERNAME: guest
+#      SPRING_RABBITMQ_PASSWORD: guest
+#
+#      # URL внешних микросервисов (должны быть запущены в той же сети)
+#      ML_SERVICE_URL: http://ml-service:8083
+#      MEDIA_SERVICE_URL: http://media-service:8084
+#      EXERCISE_SERVICE_URL: http://exercise-service:8085
+#
+#      # Flyway/Liquibase (если используете миграции)
+#      SPRING_FLYWAY_ENABLED: "true"
+#      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/fitness_analysis
+#      SPRING_FLYWAY_USER: postgres
+#      SPRING_FLYWAY_PASSWORD: postgres
+
+#    depends_on:
+#      postgres:
+#        condition: service_healthy
+#      redis:
+#        condition: service_healthy
+#      rabbitmq:
+#        condition: service_started
+#    networks:
+#      - fitness-network
+
+volumes:
+  pgdata:
+
+networks:
+  fitness-network:
+#    name: fitness-network
+#    external: false # true

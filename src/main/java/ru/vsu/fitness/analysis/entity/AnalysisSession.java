@@ -1,5 +1,7 @@
 package ru.vsu.fitness.analysis.entity;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
 import lombok.*;
 import ru.vsu.fitness.analysis.entity.enums.AnalysisStatus;
 
@@ -13,7 +15,9 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Entity
 public class AnalysisSession {
+    @Id
     private UUID sessionId;
     private String userId;
     private UUID exerciseId;

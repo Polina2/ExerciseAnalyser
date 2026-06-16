@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <include file="changelog/changes/001-create-lookup-tables.xml"/>
+    <include file="changelog/changes/002-create-pose-data-tables.xml"/>
+    <include file="changelog/changes/003-create-error-rule-table.xml"/>
+    <include file="changelog/changes/004-create-analysis-session-table.xml"/>
+    <include file="changelog/changes/005-create-analysis-frame-table.xml"/>
+    <include file="changelog/changes/006-create-analysis-result-table.xml"/>
+    <include file="changelog/changes/007-create-deviation-table.xml"/>
+    <include file="changelog/changes/008-create-compensation-pattern-tables.xml"/>
+    <include file="changelog/changes/009-insert-lookup-data.xml"/>
+    <include file="changelog/changes/010-create-column-to-angle-measurement.xml"/>
+
+</databaseChangeLog>

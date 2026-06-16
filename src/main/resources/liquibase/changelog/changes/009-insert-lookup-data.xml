@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="009-01" author="system">
+        <comment>Insert AnalysisStatus enum values</comment>
+        <insert tableName="analysis_status">
+            <column name="id" value="a0000001-0000-0000-0000-000000000001"/>
+            <column name="name" value="ACTIVE"/>
+        </insert>
+        <insert tableName="analysis_status">
+            <column name="id" value="a0000001-0000-0000-0000-000000000002"/>
+            <column name="name" value="PAUSED"/>
+        </insert>
+        <insert tableName="analysis_status">
+            <column name="id" value="a0000001-0000-0000-0000-000000000003"/>
+            <column name="name" value="COMPLETED"/>
+        </insert>
+        <insert tableName="analysis_status">
+            <column name="id" value="a0000001-0000-0000-0000-000000000004"/>
+            <column name="name" value="FAILED"/>
+        </insert>
+    </changeSet>
+
+    <changeSet id="009-02" author="system">
+        <comment>Insert DeviationType enum values</comment>
+        <insert tableName="deviation_type">
+            <column name="id" value="b0000002-0000-0000-0000-000000000001"/>
+            <column name="name" value="ANGLE"/>
+        </insert>
+        <insert tableName="deviation_type">
+            <column name="id" value="b0000002-0000-0000-0000-000000000002"/>
+            <column name="name" value="POSITION"/>
+        </insert>
+        <insert tableName="deviation_type">
+            <column name="id" value="b0000002-0000-0000-0000-000000000003"/>
+            <column name="name" value="TIMING"/>
+        </insert>
+        <insert tableName="deviation_type">
+            <column name="id" value="b0000002-0000-0000-0000-000000000004"/>
+            <column name="name" value="SEQUENCE"/>
+        </insert>
+    </changeSet>
+
+    <changeSet id="009-03" author="system">
+        <comment>Insert PoseType enum values</comment>
+        <insert tableName="pose_type">
+            <column name="id" value="c0000003-0000-0000-0000-000000000001"/>
+            <column name="name" value="REFERENCE"/>
+        </insert>
+        <insert tableName="pose_type">
+            <column name="id" value="c0000003-0000-0000-0000-000000000002"/>
+            <column name="name" value="DETECTED"/>
+        </insert>
+        <insert tableName="pose_type">
+            <column name="id" value="c0000003-0000-0000-0000-000000000003"/>
+            <column name="name" value="CORRECTED"/>
+        </insert>
+    </changeSet>
+
+    <changeSet id="009-04" author="system">
+        <comment>Insert SeverityLevel enum values</comment>
+        <insert tableName="severity_level">
+            <column name="id" value="d0000004-0000-0000-0000-000000000001"/>
+            <column name="name" value="LOW"/>
+        </insert>
+        <insert tableName="severity_level">
+            <column name="id" value="d0000004-0000-0000-0000-000000000002"/>
+            <column name="name" value="MEDIUM"/>
+        </insert>
+        <insert tableName="severity_level">
+            <column name="id" value="d0000004-0000-0000-0000-000000000003"/>
+            <column name="name" value="HIGH"/>
+        </insert>
+        <insert tableName="severity_level">
+            <column name="id" value="d0000004-0000-0000-0000-000000000004"/>
+            <column name="name" value="CRITICAL"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

@@ -15,8 +15,7 @@ public class AnalysisResult {
     private UUID resultId;
     private UUID sessionId;
     private Float overallScore;
-    private List<Deviation> criticalErrors;
-    private List<Deviation> minorErrors;
+    private List<Deviation> errors;
     private List<CompensationPattern> compensationPatterns;
     private String summaryFeedback;
     private LocalDateTime generatedAt;

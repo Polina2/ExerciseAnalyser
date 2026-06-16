@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="004-01" author="system">
+        <comment>Create analysis_session table</comment>
+        <createTable tableName="analysis_session">
+            <column name="session_id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="exercise_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="video_stream_id" type="varchar(255)"/>
+            <column name="status_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_session_status"
+                             references="analysis_status(id)"/>
+            </column>
+            <column name="start_time" type="timestamp"/>
+            <column name="end_time" type="timestamp"/>
+        </createTable>
+
+        <createIndex indexName="idx_session_user" tableName="analysis_session">
+            <column name="user_id"/>
+        </createIndex>
+        <createIndex indexName="idx_session_status" tableName="analysis_session">
+            <column name="status_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

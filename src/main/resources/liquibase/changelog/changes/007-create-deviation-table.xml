@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="007-01" author="system">
+        <comment>Create deviation table</comment>
+        <createTable tableName="deviation">
+            <column name="deviation_id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="frame_id" type="uuid">
+                <constraints foreignKeyName="fk_deviation_frame"
+                             references="analysis_frame(frame_id)"/>
+            </column>
+            <column name="result_id" type="uuid">
+                <constraints foreignKeyName="fk_deviation_result"
+                             references="analysis_result(result_id)"/>
+            </column>
+            <column name="type_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_deviation_type"
+                             references="deviation_type(id)"/>
+            </column>
+            <column name="affected_point1_id" type="uuid">
+                <constraints foreignKeyName="fk_deviation_point1"
+                             references="key_point_position(point_id)"/>
+            </column>
+            <column name="affected_point2_id" type="uuid">
+                <constraints foreignKeyName="fk_deviation_point2"
+                             references="key_point_position(point_id)"/>
+            </column>
+            <column name="deviation_value" type="float"/>
+            <column name="error_rule_id" type="uuid">
+                <constraints foreignKeyName="fk_deviation_rule"
+                             references="error_rule(rule_id)"/>
+            </column>
+        </createTable>
+
+        <createIndex indexName="idx_deviation_frame" tableName="deviation">
+            <column name="frame_id"/>
+        </createIndex>
+        <createIndex indexName="idx_deviation_result" tableName="deviation">
+            <column name="result_id"/>
+        </createIndex>
+        <createIndex indexName="idx_deviation_type" tableName="deviation">
+            <column name="type_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

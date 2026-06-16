@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="002-01" author="system">
+        <comment>Create pose_data table</comment>
+        <createTable tableName="pose_data">
+            <column name="pose_id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="confidence_score" type="float"/>
+            <column name="type_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_pose_data_type"
+                             references="pose_type(id)"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="002-02" author="system">
+        <comment>Create key_point_position table</comment>
+        <createTable tableName="key_point_position">
+            <column name="point_id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="pose_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_key_point_pose"
+                             references="pose_data(pose_id)"/>
+            </column>
+            <column name="key_point_name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="x" type="float"/>
+            <column name="y" type="float"/>
+            <column name="z" type="float"/>
+            <column name="confidence" type="float"/>
+        </createTable>
+
+        <createIndex indexName="idx_key_point_pose" tableName="key_point_position">
+            <column name="pose_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="002-03" author="system">
+        <comment>Create angle_measurement table</comment>
+        <createTable tableName="angle_measurement">
+            <column name="angle_id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="pose_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_angle_pose"
+                             references="pose_data(pose_id)"/>
+            </column>
+            <column name="angle_name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value" type="float"/>
+        </createTable>
+
+        <createIndex indexName="idx_angle_pose" tableName="angle_measurement">
+            <column name="pose_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
