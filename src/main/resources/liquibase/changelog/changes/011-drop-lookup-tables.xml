@@ -53,5 +53,12 @@
         </addColumn>
     </changeSet>
 
+    <changeSet id="011-03" author="system">
+        <dropColumn tableName="pose_data" columnName="type_id"/>
+        <dropColumn tableName="error_rule" columnName="deviation_type_id"/>
+        <dropColumn tableName="error_rule" columnName="severity_level_id"/>
+        <dropColumn tableName="deviation" columnName="type_id"/>
+        <dropColumn tableName="analysis_session" columnName="status_id"/>
+    </changeSet>
 
 </databaseChangeLog>

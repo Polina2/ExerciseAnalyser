@@ -4,19 +4,31 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import ru.vsu.fitness.analysis.client.ExerciseServiceClient;
+import ru.vsu.fitness.analysis.client.MediaServiceClient;
+import ru.vsu.fitness.analysis.dto.StreamFeedbackEvent;
 import ru.vsu.fitness.analysis.entity.*;
-import ru.vsu.fitness.analysis.entity.enums.PoseType;
+import ru.vsu.fitness.analysis.entity.enums.DeviationType;
 import ru.vsu.fitness.analysis.entity.enums.SeverityLevel;
+import ru.vsu.fitness.analysis.repository.AnalysisResultRepository;
 import ru.vsu.fitness.analysis.repository.AnalysisSessionRepository;
+import ru.vsu.fitness.analysis.repository.CompensationPatternRepository;
 import ru.vsu.fitness.analysis.service.AnalysisManagementService;
 import ru.vsu.fitness.analysis.service.ErrorDetectionService;
 import ru.vsu.fitness.analysis.service.FeedbackGenerationService;
 import ru.vsu.fitness.analysis.service.PoseAnalysisService;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -27,6 +39,15 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
     private final ErrorDetectionService errorDetectionService;
     private final FeedbackGenerationService feedbackService;
     private final AnalysisSessionRepository sessionRepository;
+    private final AnalysisResultRepository resultRepository;
+    private final CompensationPatternRepository patternRepository;
+
+    private final MediaServiceClient mediaServiceClient;
+    private final ExerciseServiceClient exerciseServiceClient;
+
+    private final Map<UUID, SseEmitter> activeStreams = new ConcurrentHashMap<>();
+    private final Map<UUID, AtomicBoolean> streamStopFlags = new ConcurrentHashMap<>();
+    private final ExecutorService streamExecutor = Executors.newCachedThreadPool();
 
     @Transactional
     public AnalysisSession startAnalysisSession(String userId, UUID exerciseId, String videoStreamId) {
@@ -56,8 +77,8 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
         // Извлечение позы из кадра
         PoseData detectedPose = poseAnalysisService.extractPoseFromFrame(frameData);
 
-        // Получение эталонной позы (в реальном приложении из ExerciseService)
-        PoseData referencePose = getReferencePose(session.getExerciseId());
+        // Получение эталонной позы
+        PoseData referencePose = exerciseServiceClient.getReferencePose(session.getExerciseId());
 
         // Сравнение поз
         Float similarity = poseAnalysisService.comparePoses(referencePose, detectedPose);
@@ -123,7 +144,7 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
                 .collect(Collectors.toList());
 
         // Генерация итогового отчета
-        String summaryFeedback = generateSummaryFeedback(overallScore, criticalErrors.size());
+        String summaryFeedback = generateSummaryFeedback(overallScore);
 
         AnalysisResult result = AnalysisResult.builder()
                 .resultId(UUID.randomUUID())
@@ -138,9 +159,139 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
         return result;
     }
 
+    public void startStream(UUID sessionId, SseEmitter emitter) {
+        activeStreams.put(sessionId, emitter);
+        AtomicBoolean stopFlag = new AtomicBoolean(false);
+        streamStopFlags.put(sessionId, stopFlag);
+
+        // Обработчики жизненного цикла SSE
+        emitter.onCompletion(() -> {
+            log.info("SSE stream completed for session: {}", sessionId);
+            cleanupStream(sessionId);
+        });
+        emitter.onTimeout(() -> {
+            log.warn("SSE stream timeout for session: {}", sessionId);
+            stopFlag.set(true);
+            cleanupStream(sessionId);
+        });
+        emitter.onError(ex -> {
+            log.error("SSE stream error for session: {}", sessionId, ex);
+            stopFlag.set(true);
+            cleanupStream(sessionId);
+        });
+
+        // Получаем сессию из БД
+        AnalysisSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("Session not found: " + sessionId));
+
+        // Запускаем асинхронный цикл обработки кадров
+        streamExecutor.submit(() -> processStreamLoop(session, emitter, stopFlag));
+    }
+
+    public void stopStream(UUID sessionId) {
+        log.info("Stopping stream for session: {}", sessionId);
+        AtomicBoolean stopFlag = streamStopFlags.get(sessionId);
+        if (stopFlag != null) {
+            stopFlag.set(true);
+        }
+        cleanupStream(sessionId);
+    }
+
+    private void cleanupStream(UUID sessionId) {
+        activeStreams.remove(sessionId);
+        streamStopFlags.remove(sessionId);
+    }
+
+    private void processStreamLoop(AnalysisSession session, SseEmitter emitter, AtomicBoolean stopFlag) {
+        UUID sessionId = session.getSessionId();
+        log.info("Starting stream processing loop for session: {}", sessionId);
+
+        try {
+            int frameNumber = 0;
+            // В реальности — пока MediaServiceClient отдаёт кадры
+            while (!stopFlag.get() && session.isActive()) {
+
+                // 1. Получаем следующий кадр от Media Service (заглушка)
+                byte[] frameData = mediaServiceClient.getNextFrame(session.getVideoStreamId());
+                if (frameData == null) {
+                    log.info("No more frames from Media Service for session: {}", sessionId);
+                    break;
+                }
+
+                frameNumber++;
+
+                // 2. Обрабатываем кадр
+                AnalysisFrame frame = processFrame(session, frameData);
+
+                // 3. Генерируем обратную связь для критических отклонений
+                List<String> feedbacks = frame.getDeviations().stream()
+                        .filter(errorDetectionService::requiresImmediateFeedback)
+                        .map(deviation -> feedbackService.generateRealTimeFeedback(deviation, "intermediate"))
+                        .toList();
+
+                // 4. Отправляем SSE событие клиенту
+                StreamFeedbackEvent event = StreamFeedbackEvent.builder()
+                        .eventType("FRAME_ANALYSIS")
+                        .frameNumber(frameNumber)
+                        .similarityScore(frame.getSimilarityScore())
+                        .message(feedbacks.isEmpty() ? "Техника верна" : String.join("; ", feedbacks))
+                        .build();
+
+                sendSseEvent(emitter, event);
+
+                // Имитация задержки между кадрами (~30 FPS)
+                Thread.sleep(33);
+            }
+
+            // 5. Завершаем анализ, если поток не был остановлен принудительно
+            if (!stopFlag.get()) {
+                AnalysisResult result = completeAnalysis(session);
+
+                StreamFeedbackEvent completionEvent = StreamFeedbackEvent.builder()
+                        .eventType("COMPLETION")
+                        .frameNumber(frameNumber)
+                        .overallScore(result.getOverallScore())
+                        .message(result.getSummaryFeedback())
+                        .errorsCount(result.getErrors().size())
+                        .build();
+
+                sendSseEvent(emitter, completionEvent);
+                emitter.complete();
+            }
+
+        } catch (InterruptedException e) {
+            log.warn("Stream processing interrupted for session: {}", sessionId);
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.error("Error during stream processing for session: {}", sessionId, e);
+            try {
+                StreamFeedbackEvent errorEvent = StreamFeedbackEvent.builder()
+                        .eventType("ERROR")
+                        .message("Ошибка обработки: " + e.getMessage())
+                        .build();
+                sendSseEvent(emitter, errorEvent);
+                emitter.completeWithError(e);
+            } catch (Exception ex) {
+                log.error("Failed to send error event", ex);
+            }
+        } finally {
+            cleanupStream(sessionId);
+        }
+    }
+
+    private void sendSseEvent(SseEmitter emitter, StreamFeedbackEvent event) {
+        try {
+            emitter.send(SseEmitter.event()
+                    .name(event.getEventType().toLowerCase())
+                    .data(event));
+        } catch (IOException e) {
+            log.warn("Failed to send SSE event (client disconnected?)", e);
+        }
+    }
+
     public void streamRealTimeFeedback(AnalysisSession session, String feedback) {
         log.info("Streaming feedback for session {}: {}", session.getSessionId(), feedback);
-        // В реальном приложении здесь будет отправка через WebSocket
+        // здесь будет отправка
     }
 
     public List<AnalysisSession> getActiveSessions(String userId) {
@@ -148,37 +299,14 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
     }
 
     public AnalysisResult getResult(UUID sessionId) {
-        // В реальном приложении результат сохраняется в БД
-        // Здесь упрощенная реализация
-        return null;
+        return resultRepository.findBySessionId(sessionId);
     }
 
     public List<CompensationPattern> getPatterns(String deviationType) {
-        // В реальном приложении запрос к базе данных
-        return new ArrayList<>();
+        return deviationType == null ? new ArrayList<>() : patternRepository.findByDeviationType(DeviationType.valueOf(deviationType));
     }
 
-    private PoseData getReferencePose(UUID exerciseId) {
-        // В реальном приложении запрос к ExerciseService
-        // Здесь заглушка для демонстрации
-        return PoseData.builder()
-                .poseId(UUID.randomUUID())
-                .keyPoints(List.of(
-                        new KeyPointPosition("left_shoulder", 0.3f, 0.4f, 0.0f, 0.95f),
-                        new KeyPointPosition("right_shoulder", 0.7f, 0.4f, 0.0f, 0.95f),
-                        new KeyPointPosition("left_elbow", 0.2f, 0.6f, 0.0f, 0.90f),
-                        new KeyPointPosition("right_elbow", 0.8f, 0.6f, 0.0f, 0.90f)
-                ))
-                .angles(List.of(
-                        new AngleMeasurement(UUID.randomUUID(), "left_elbow_angle", 90.0f, KeyPointPosition.builder().keyPointName("left_elbow").build()),
-                        new AngleMeasurement(UUID.randomUUID(), "right_elbow_angle", 90.0f, KeyPointPosition.builder().keyPointName("right_elbow").build())
-                ))
-                .confidenceScore(0.95f)
-                .type(PoseType.REFERENCE)
-                .build();
-    }
-
-    private String generateSummaryFeedback(float score, int criticalErrors) {
+    private String generateSummaryFeedback(float score) {
         if (score >= 90) {
             return "Отличное выполнение! Техника на высоте.";
         } else if (score >= 70) {

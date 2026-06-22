@@ -17,7 +17,7 @@ import java.util.UUID;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/analysis")
+@RequestMapping("/analysis")
 @RequiredArgsConstructor
 public class AnalysisRestController {
     private final AnalysisManagementService analysisService;
@@ -46,13 +46,9 @@ public class AnalysisRestController {
 
         log.info("Starting analysis stream for session: {}", sessionId);
 
-        SseEmitter emitter = new SseEmitter(300_000L); // 5 минут таймаут
+        SseEmitter emitter = new SseEmitter(30_000L); // таймаут 30 sek
 
-        // В реальном приложении здесь будет асинхронная обработка кадров
-        // и отправка событий через SSE
-
-        emitter.onCompletion(() -> log.info("SSE stream completed for session: {}", sessionId));
-        emitter.onTimeout(() -> log.info("SSE stream timeout for session: {}", sessionId));
+        analysisService.startStream(sessionId, emitter);
 
         return ResponseEntity.ok(emitter);
     }

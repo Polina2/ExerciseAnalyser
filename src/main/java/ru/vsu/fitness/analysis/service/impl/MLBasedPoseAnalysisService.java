@@ -33,9 +33,114 @@ public class MLBasedPoseAnalysisService implements PoseAnalysisService {
         PoseDetectionResponse response = mlServiceClient.detectPose(request);
 
         PoseData poseData = poseDataFactory.createFromMLResponse(response);
+
+        List<AngleMeasurement> angles = calculateAngles(poseData.getKeyPoints());
+        poseData.setAngles(angles);
+
         poseCache.store(poseData.getPoseId(), poseData);
 
         return poseData;
+    }
+
+    private List<AngleMeasurement> calculateAngles(List<KeyPointPosition> keyPoints) {
+        log.debug("Calculating angles for {} key points", keyPoints.size());
+
+        List<AngleMeasurement> angles = new ArrayList<>();
+
+        // Определяем стандартные суставные углы
+        // Формат: [название_угла, точка_A, точка_B(вершина), точка_C]
+        String[][] angleDefinitions = {
+                {"left_elbow_angle", "left_shoulder", "left_elbow", "left_wrist"},
+                {"right_elbow_angle", "right_shoulder", "right_elbow", "right_wrist"},
+                {"left_knee_angle", "left_hip", "left_knee", "left_ankle"},
+                {"right_knee_angle", "right_hip", "right_knee", "right_ankle"},
+                {"left_shoulder_angle", "left_elbow", "left_shoulder", "left_hip"},
+                {"right_shoulder_angle", "right_elbow", "right_shoulder", "right_hip"},
+                {"left_hip_angle", "left_shoulder", "left_hip", "left_knee"},
+                {"right_hip_angle", "right_shoulder", "right_hip", "right_knee"}
+        };
+
+        for (String[] definition : angleDefinitions) {
+            String angleName = definition[0];
+            String pointAName = definition[1];
+            String pointBName = definition[2]; // Вершина угла
+            String pointCName = definition[3];
+
+            KeyPointPosition pointA = findKeyPointByName(keyPoints, pointAName);
+            KeyPointPosition pointB = findKeyPointByName(keyPoints, pointBName);
+            KeyPointPosition pointC = findKeyPointByName(keyPoints, pointCName);
+
+            if (pointA != null && pointB != null && pointC != null) {
+                float angle = calculateAngle(pointA, pointB, pointC);
+
+                AngleMeasurement measurement = AngleMeasurement.builder()
+                        .angleId(UUID.randomUUID())
+                        .angleName(angleName)
+                        .value(angle)
+                        .position(pointB) // Сохраняем вершину угла
+                        .build();
+
+                angles.add(measurement);
+                log.debug("Calculated {}: {} degrees", angleName, angle);
+            } else {
+                log.warn("Missing key points for angle calculation: {} (A={}, B={}, C={})",
+                        angleName, pointAName, pointBName, pointCName);
+            }
+        }
+
+        log.info("Calculated {} angles", angles.size());
+        return angles;
+    }
+
+    /**
+     * Вычисляет угол между тремя точками в градусах.
+     * Угол вычисляется в точке B между векторами BA и BC.
+     *
+     * @param pointA первая точка
+     * @param pointB вершина угла
+     * @param pointC третья точка
+     * @return угол в градусах (0-180)
+     */
+    private float calculateAngle(KeyPointPosition pointA, KeyPointPosition pointB, KeyPointPosition pointC) {
+        // Вектор BA (от B к A)
+        float baX = pointA.getX() - pointB.getX();
+        float baY = pointA.getY() - pointB.getY();
+        float baZ = pointA.getZ() != null ? pointA.getZ() - pointB.getZ() : 0f;
+
+        // Вектор BC (от B к C)
+        float bcX = pointC.getX() - pointB.getX();
+        float bcY = pointC.getY() - pointB.getY();
+        float bcZ = pointC.getZ() != null ? pointC.getZ() - pointB.getZ() : 0f;
+
+        // Скалярное произведение BA · BC
+        float dotProduct = baX * bcX + baY * bcY + baZ * bcZ;
+
+        // Длины векторов
+        float magnitudeBA = (float) Math.sqrt(baX * baX + baY * baY + baZ * baZ);
+        float magnitudeBC = (float) Math.sqrt(bcX * bcX + bcY * bcY + bcZ * bcZ);
+
+        // Защита от деления на ноль
+        if (magnitudeBA == 0 || magnitudeBC == 0) {
+            return 0f;
+        }
+
+        // cos(angle) = dotProduct / (|BA| * |BC|)
+        float cosAngle = dotProduct / (magnitudeBA * magnitudeBC);
+
+        // Ограничиваем значение cos от -1 до 1 (защита от ошибок округления)
+        cosAngle = Math.max(-1.0f, Math.min(1.0f, cosAngle));
+
+        // Вычисляем угол в радианах и конвертируем в градусы
+        float angleRadians = (float) Math.acos(cosAngle);
+
+        return (float) Math.toDegrees(angleRadians);
+    }
+
+    private KeyPointPosition findKeyPointByName(List<KeyPointPosition> keyPoints, String name) {
+        return keyPoints.stream()
+                .filter(kp -> kp.getKeyPointName().equalsIgnoreCase(name))
+                .findFirst()
+                .orElse(null);
     }
 
     @Override

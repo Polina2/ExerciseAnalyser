@@ -1,5 +1,6 @@
 package ru.vsu.fitness.analysis.service;
 
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import ru.vsu.fitness.analysis.entity.AnalysisFrame;
 import ru.vsu.fitness.analysis.entity.AnalysisResult;
 import ru.vsu.fitness.analysis.entity.AnalysisSession;
@@ -16,4 +17,6 @@ public interface AnalysisManagementService {
     List<AnalysisSession> getActiveSessions(String userId);
     AnalysisResult getResult(UUID sessionId);
     List<CompensationPattern> getPatterns(String deviationType);
+
+    void startStream(UUID sessionId, SseEmitter emitter);
 }

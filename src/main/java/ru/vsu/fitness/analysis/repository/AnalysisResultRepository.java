@@ -8,12 +8,11 @@ import ru.vsu.fitness.analysis.entity.AnalysisResult;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface AnalysisResultRepository extends JpaRepository<AnalysisResult, UUID> {
-    Optional<AnalysisResult> findBySessionId(UUID sessionId);
+    AnalysisResult findBySessionId(UUID sessionId);
 
     @Query("SELECT r FROM AnalysisResult r WHERE r.sessionId IN " +
             "(SELECT s.sessionId FROM AnalysisSession s WHERE s.userId = :userId AND s.exerciseId = :exerciseId)")
