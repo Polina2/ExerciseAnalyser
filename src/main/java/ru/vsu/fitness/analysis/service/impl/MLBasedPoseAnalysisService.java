@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import ru.vsu.fitness.analysis.cache.PoseCache;
 import ru.vsu.fitness.analysis.client.MLServiceClient;
+import ru.vsu.fitness.analysis.dto.BestPoseData;
 import ru.vsu.fitness.analysis.dto.PoseDetectionRequest;
 import ru.vsu.fitness.analysis.dto.PoseDetectionResponse;
 import ru.vsu.fitness.analysis.entity.*;
@@ -35,7 +36,9 @@ public class MLBasedPoseAnalysisService implements PoseAnalysisService {
         PoseData poseData = poseDataFactory.createFromMLResponse(response);
 
         List<AngleMeasurement> angles = calculateAngles(poseData.getKeyPoints());
-        poseData.setAngles(angles);
+        angles.forEach(angle -> angle.setPoseData(poseData));
+//        poseData.setAngles(angles);
+        angles.forEach(poseData::addAngle);
 
         poseCache.store(poseData.getPoseId(), poseData);
 
@@ -77,7 +80,7 @@ public class MLBasedPoseAnalysisService implements PoseAnalysisService {
                         .angleId(UUID.randomUUID())
                         .angleName(angleName)
                         .value(angle)
-                        .position(pointB) // Сохраняем вершину угла
+                        .position(pointB.getKeyPointName()) // Сохраняем вершину угла
                         .build();
 
                 angles.add(measurement);
@@ -144,26 +147,34 @@ public class MLBasedPoseAnalysisService implements PoseAnalysisService {
     }
 
     @Override
-    public Float comparePoses(PoseData reference, PoseData detected) {
+    public BestPoseData comparePoses(List<PoseData> reference, PoseData detected) {
         log.info("Comparing poses");
+        float bestRes = 0.0f;
+        PoseData bestReference = reference.get(0);
+        for (PoseData ref : reference) {
+            if (ref.getKeyPoints().size() != detected.getKeyPoints().size()) {
+                return new BestPoseData(null, 0.0f);
+            }
 
-        if (reference.getKeyPoints().size() != detected.getKeyPoints().size()) {
-            return 0.0f;
+            float totalSimilarity = 0.0f;
+            int pointCount = ref.getKeyPoints().size();
+
+            for (int i = 0; i < pointCount; i++) {
+                KeyPointPosition refPoint = ref.getKeyPoints().get(i);
+                KeyPointPosition detPoint = detected.getKeyPoints().get(i);
+
+                float distance = calculateDistance(refPoint, detPoint);
+                float similarity = 1.0f / (1.0f + distance);
+                totalSimilarity += similarity;
+            }
+            float res = totalSimilarity / pointCount;
+            if (res > bestRes) {
+                bestRes = res;
+                bestReference = ref;
+            }
         }
 
-        float totalSimilarity = 0.0f;
-        int pointCount = reference.getKeyPoints().size();
-
-        for (int i = 0; i < pointCount; i++) {
-            KeyPointPosition refPoint = reference.getKeyPoints().get(i);
-            KeyPointPosition detPoint = detected.getKeyPoints().get(i);
-
-            float distance = calculateDistance(refPoint, detPoint);
-            float similarity = 1.0f / (1.0f + distance);
-            totalSimilarity += similarity;
-        }
-
-        return totalSimilarity / pointCount;
+        return new BestPoseData(bestReference, bestRes);
     }
 
     @Override
@@ -183,13 +194,14 @@ public class MLBasedPoseAnalysisService implements PoseAnalysisService {
                 Deviation deviation = Deviation.builder()
                         .deviationId(UUID.randomUUID())
                         .type(DeviationType.POSITION)
-                        .affectedPoint1(refPoint)
-                        .affectedPoint2(detPoint)
+                        .affectedPoint1(refPoint.getKeyPointName())
+                        .affectedPoint2(detPoint.getKeyPointName())
                         .deviationValue(distance)
                         .errorRule(ErrorRule.builder()
                                 .ruleId(UUID.randomUUID())
                                 .deviationType(DeviationType.POSITION)
                                 .threshold(threshold)
+                                .exerciseType("base")
                                 .build())
                         .build();
 
@@ -215,6 +227,7 @@ public class MLBasedPoseAnalysisService implements PoseAnalysisService {
                                 .ruleId(UUID.randomUUID())
                                 .deviationType(DeviationType.ANGLE)
                                 .threshold(threshold)
+                                .exerciseType("base")
                                 .build())
                         .build();
 

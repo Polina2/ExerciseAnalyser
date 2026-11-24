@@ -1,9 +1,11 @@
 package ru.vsu.fitness.analysis.mapper;
 
 import org.springframework.stereotype.Component;
+import ru.vsu.fitness.analysis.dto.AnalysisFrameDto;
 import ru.vsu.fitness.analysis.dto.AnalysisResultDto;
 import ru.vsu.fitness.analysis.dto.AnalysisSessionDto;
 import ru.vsu.fitness.analysis.dto.CompensationPatternDto;
+import ru.vsu.fitness.analysis.entity.AnalysisFrame;
 import ru.vsu.fitness.analysis.entity.AnalysisResult;
 import ru.vsu.fitness.analysis.entity.AnalysisSession;
 import ru.vsu.fitness.analysis.entity.CompensationPattern;
@@ -43,6 +45,15 @@ public class DtoMapper {
                 .rootCause(pattern.getRootCause())
                 .correctionGuidance(pattern.getCorrectionGuidance())
                 .deviationType(pattern.getPrimaryDeviation().getType().name())
+                .build();
+    }
+
+    public AnalysisFrameDto toFrameDto(AnalysisFrame frame) {
+        return AnalysisFrameDto.builder()
+                .frameId(frame.getFrameId())
+                .frameNumber(frame.getFrameNumber())
+                .similarityScore(frame.getSimilarityScore())
+                .timestamp(frame.getTimestamp())
                 .build();
     }
 }

@@ -25,8 +25,9 @@ public class AnalysisSession {
     private AnalysisStatus status;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
-    @OneToMany
-    private List<AnalysisFrame> frames;
+    @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<AnalysisFrame> frames = new ArrayList<>();
 
     public void startAnalysis() {
         this.status = AnalysisStatus.ACTIVE;

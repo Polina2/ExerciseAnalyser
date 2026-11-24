@@ -42,9 +42,11 @@ public class MLServiceTest {
                 Collections.singletonList(angleDet),
                 0.8f, PoseType.DETECTED
         );
+        List<PoseData> list = new ArrayList<>();
+        list.add(ref);
 
         float expected = 0.87582976f;
-        float actual = mlBasedPoseAnalysisService.comparePoses(ref, det);
+        float actual = mlBasedPoseAnalysisService.comparePoses(list, det).score();
 
         Assertions.assertEquals(expected, actual);
     }

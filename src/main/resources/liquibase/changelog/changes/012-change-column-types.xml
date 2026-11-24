@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="012-01" author="system">
+        <comment>Convert UUID columns to VARCHAR</comment>
+        <dropColumn tableName="angle_measurement" columnName="position"/>
+        <addColumn tableName="angle_measurement">
+            <column name="position" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropColumn tableName="deviation" columnName="affected_point1_id"/>
+        <dropColumn tableName="deviation" columnName="affected_point2_id"/>
+        <dropColumn tableName="deviation" columnName="affected_point1"/>
+        <dropColumn tableName="deviation" columnName="affected_point2"/>
+        <dropColumn tableName="deviation" columnName="affected_point1_point_id"/>
+        <dropColumn tableName="deviation" columnName="affected_point2_point_id"/>
+        <addColumn tableName="deviation">
+            <column name="affected_point1" type="varchar(64)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="deviation">
+            <column name="affected_point2" type="varchar(64)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+    </changeSet>
+
+</databaseChangeLog>

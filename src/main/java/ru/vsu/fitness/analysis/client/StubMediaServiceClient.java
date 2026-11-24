@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public class StubMediaServiceClient implements MediaServiceClient{
     private final AtomicInteger frameCounter = new AtomicInteger(0);
-    private static final int MAX_FRAMES = 100; // Имитация 100 кадров в потоке
+    private static final int MAX_FRAMES = 20; // Имитация кадров в потоке
 
     @Override
     public byte[] getNextFrame(String streamId) {

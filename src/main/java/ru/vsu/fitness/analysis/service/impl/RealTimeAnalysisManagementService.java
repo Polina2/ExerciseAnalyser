@@ -7,13 +7,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import ru.vsu.fitness.analysis.client.ExerciseServiceClient;
 import ru.vsu.fitness.analysis.client.MediaServiceClient;
+import ru.vsu.fitness.analysis.dto.BestPoseData;
 import ru.vsu.fitness.analysis.dto.StreamFeedbackEvent;
 import ru.vsu.fitness.analysis.entity.*;
 import ru.vsu.fitness.analysis.entity.enums.DeviationType;
 import ru.vsu.fitness.analysis.entity.enums.SeverityLevel;
-import ru.vsu.fitness.analysis.repository.AnalysisResultRepository;
-import ru.vsu.fitness.analysis.repository.AnalysisSessionRepository;
-import ru.vsu.fitness.analysis.repository.CompensationPatternRepository;
+import ru.vsu.fitness.analysis.repository.*;
 import ru.vsu.fitness.analysis.service.AnalysisManagementService;
 import ru.vsu.fitness.analysis.service.ErrorDetectionService;
 import ru.vsu.fitness.analysis.service.FeedbackGenerationService;
@@ -38,9 +37,12 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
     private final PoseAnalysisService poseAnalysisService;
     private final ErrorDetectionService errorDetectionService;
     private final FeedbackGenerationService feedbackService;
+
     private final AnalysisSessionRepository sessionRepository;
     private final AnalysisResultRepository resultRepository;
     private final CompensationPatternRepository patternRepository;
+    private final AnalysisFrameRepository frameRepository;
+    private final PoseDataRepository poseDataRepository;
 
     private final MediaServiceClient mediaServiceClient;
     private final ExerciseServiceClient exerciseServiceClient;
@@ -77,11 +79,17 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
         // Извлечение позы из кадра
         PoseData detectedPose = poseAnalysisService.extractPoseFromFrame(frameData);
 
+        poseDataRepository.save(detectedPose);
+
         // Получение эталонной позы
-        PoseData referencePose = exerciseServiceClient.getReferencePose(session.getExerciseId());
+        List<PoseData> referencePoses = exerciseServiceClient.getReferencePose(session.getExerciseId());
+        referencePoses.forEach(poseDataRepository::save);
+        //poseDataRepository.save(referencePose);
 
         // Сравнение поз
-        Float similarity = poseAnalysisService.comparePoses(referencePose, detectedPose);
+        BestPoseData bestPoseData = poseAnalysisService.comparePoses(referencePoses, detectedPose);
+        Float similarity = bestPoseData.score();
+        PoseData referencePose = bestPoseData.poseData();
 
         // Обнаружение отклонений
         List<Deviation> deviations = poseAnalysisService.detectDeviations(referencePose, detectedPose);
@@ -93,11 +101,13 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
 
         // Создание кадра анализа
         AnalysisFrame frame = new AnalysisFrame(session.getFrames().size() + 1);
+        frame.setSession(session);
         frame.setDetectedPose(detectedPose);
         frame.setReferencePose(referencePose);
         frame.setDeviations(deviations);
         frame.setSimilarityScore(similarity);
 
+        frameRepository.save(frame);
         session.getFrames().add(frame);
 
         // Генерация обратной связи в реальном времени
@@ -116,6 +126,7 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
         log.info("Completing analysis for session: {}", session.getSessionId());
 
         session.completeAnalysis();
+        log.info("Save session");
         sessionRepository.save(session);
 
         // Подсчет результатов
@@ -141,7 +152,7 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
         // Идентификация паттернов компенсации
         List<CompensationPattern> patterns = criticalErrors.stream()
                 .map(poseAnalysisService::identifyCompensationPattern)
-                .collect(Collectors.toList());
+                .toList();
 
         // Генерация итогового отчета
         String summaryFeedback = generateSummaryFeedback(overallScore);
@@ -150,11 +161,15 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
                 .resultId(UUID.randomUUID())
                 .sessionId(session.getSessionId())
                 .overallScore(overallScore)
-                .errors(allDeviations)
-                .compensationPatterns(patterns)
                 .summaryFeedback(summaryFeedback)
                 .generatedAt(LocalDateTime.now())
                 .build();
+
+        patterns.forEach(p -> p.setResult(result));
+        allDeviations.forEach(d -> d.setResult(result));
+
+        result.setErrors(allDeviations);
+        result.setCompensationPatterns(patterns);
 
         return result;
     }
@@ -208,7 +223,7 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
 
         try {
             int frameNumber = 0;
-            // В реальности — пока MediaServiceClient отдаёт кадры
+            // пока MediaServiceClient отдаёт кадры
             while (!stopFlag.get() && session.isActive()) {
 
                 // 1. Получаем следующий кадр от Media Service (заглушка)
@@ -257,6 +272,7 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
 
                 sendSseEvent(emitter, completionEvent);
                 emitter.complete();
+                resultRepository.save(result);
             }
 
         } catch (InterruptedException e) {
@@ -316,5 +332,10 @@ public class RealTimeAnalysisManagementService implements AnalysisManagementServ
         } else {
             return "Требуется значительная работа над техникой выполнения упражнения.";
         }
+    }
+
+    @Override
+    public List<AnalysisFrame> getFrames() {
+        return frameRepository.findAll();
     }
 }

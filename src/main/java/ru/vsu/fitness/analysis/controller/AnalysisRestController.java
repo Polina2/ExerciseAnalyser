@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import ru.vsu.fitness.analysis.dto.*;
+import ru.vsu.fitness.analysis.entity.AnalysisFrame;
 import ru.vsu.fitness.analysis.entity.AnalysisResult;
 import ru.vsu.fitness.analysis.entity.AnalysisSession;
 import ru.vsu.fitness.analysis.entity.CompensationPattern;
@@ -14,6 +15,7 @@ import ru.vsu.fitness.analysis.service.AnalysisManagementService;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -95,6 +97,15 @@ public class AnalysisRestController {
                 .map(dtoMapper::toSessionDto)
                 .collect(java.util.stream.Collectors.toList());
 
+        return ResponseEntity.ok(dtos);
+    }
+
+    @GetMapping(path = "/frames")
+    public ResponseEntity<List<AnalysisFrameDto>> getFrames() {
+        List<AnalysisFrame> frames = analysisService.getFrames();
+        List<AnalysisFrameDto> dtos = frames.stream()
+                .map(dtoMapper::toFrameDto)
+                .collect(Collectors.toList());
         return ResponseEntity.ok(dtos);
     }
 }

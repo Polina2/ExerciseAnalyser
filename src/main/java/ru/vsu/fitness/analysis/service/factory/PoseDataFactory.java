@@ -13,22 +13,29 @@ import java.util.stream.Collectors;
 @Component
 public class PoseDataFactory {
     public PoseData createFromMLResponse(PoseDetectionResponse response) {
-        List<KeyPointPosition> keyPoints = response.getKeyPoints().stream()
-                .map(kp -> new KeyPointPosition(
-                        kp.getName(),
-                        kp.getX(),
-                        kp.getY(),
-                        kp.getZ(),
-                        kp.getConfidence()
-                ))
-                .collect(Collectors.toList());
-
-        return PoseData.builder()
+        PoseData poseData = PoseData.builder()
                 .poseId(UUID.randomUUID())
-                .keyPoints(keyPoints)
                 .confidenceScore(response.getConfidence())
                 .type(PoseType.DETECTED)
                 .build();
+
+        // Создаем ключевые точки и сразу устанавливаем связь с PoseData
+        List<KeyPointPosition> keyPoints = response.getKeyPoints().stream()
+                .map(kp -> KeyPointPosition.builder()
+                        .pointId(UUID.randomUUID())
+                        .keyPointName(kp.getName())
+                        .x(kp.getX())
+                        .y(kp.getY())
+                        .z(kp.getZ() != null ? kp.getZ() : 0f)
+                        .confidence(kp.getConfidence())
+                        .poseData(poseData)
+                        .build())
+                .toList();
+
+//        poseData.setKeyPoints(keyPoints);
+        keyPoints.forEach(poseData::addKeyPoint);
+
+        return poseData;
     }
 
     public PoseData normalizePose(PoseData pose, String userData) {

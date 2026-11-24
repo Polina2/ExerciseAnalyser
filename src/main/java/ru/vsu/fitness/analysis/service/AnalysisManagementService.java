@@ -19,4 +19,6 @@ public interface AnalysisManagementService {
     List<CompensationPattern> getPatterns(String deviationType);
 
     void startStream(UUID sessionId, SseEmitter emitter);
+
+    List<AnalysisFrame> getFrames();
 }

@@ -15,7 +15,10 @@ import java.util.UUID;
 public class CompensationPattern {
     @Id
     private UUID patternId;
-    @OneToOne
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "result_id")
+    private AnalysisResult result;
+    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     private Deviation primaryDeviation;
     @ManyToMany
     private List<Deviation> compensatoryDeviations;

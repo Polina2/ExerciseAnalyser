@@ -15,13 +15,19 @@ import java.util.UUID;
 public class Deviation {
     @Id
     private UUID deviationId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "result_id")
+    private AnalysisResult result;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "frame_id")
+    private AnalysisFrame frame;
     @Enumerated(EnumType.STRING)
     private DeviationType type;
-    @OneToOne
-    private KeyPointPosition affectedPoint1;
-    @OneToOne
-    private KeyPointPosition affectedPoint2;
+
+    private String affectedPoint1;
+
+    private String affectedPoint2;
     private Float deviationValue;
-    @OneToOne
+    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     private ErrorRule errorRule;
 }

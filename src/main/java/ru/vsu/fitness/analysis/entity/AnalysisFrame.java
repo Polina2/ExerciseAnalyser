@@ -1,9 +1,6 @@
 package ru.vsu.fitness.analysis.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Instant;
@@ -20,14 +17,18 @@ import java.util.UUID;
 public class AnalysisFrame {
     @Id
     private UUID frameId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "session_id")
+    private AnalysisSession session;
     private Integer frameNumber;
     private Instant timestamp;
     @OneToOne
     private PoseData detectedPose;
     @OneToOne
     private PoseData referencePose;
-    @OneToMany
-    private List<Deviation> deviations;
+    @OneToMany(mappedBy = "frame", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<Deviation> deviations = new ArrayList<>();
     private Float similarityScore;
 
     public AnalysisFrame(Integer frameNumber) {
